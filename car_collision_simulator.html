@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>โปรแกรมจำลองการชนของรถ - ฟิสิกส์เรื่องการชน</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
+        body {
+            font-family: 'Sarabun', sans-serif;
+        }
+        .canvas-container {
+            position: relative;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-6 py-4 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-rose-600 rounded-lg text-white">
+                    <i data-lucide="zap" class="w-6 h-6 animate-pulse"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide text-white">ห้องปฏิบัติการฟิสิกส์เสมือนจริง: การชน (Collision Simulator)</h1>
+                    <p class="text-xs text-slate-400">ศึกษาโมเมนตัม, การอนุรักษ์พลังงาน, และแรงกระแทกจากการชนของรถยนต์</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-quick-elastic" class="px-3 py-1.5 text-xs bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 rounded transition">
+                    ชนแบบยืดหยุ่นสมบูรณ์ (e = 1)
+                </button>
+                <button id="btn-quick-inelastic" class="px-3 py-1.5 text-xs bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 rounded transition">
+                    ชนแบบไม่ยืดหยุ่น (e = 0)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- ซ้าย: พื้นที่แสดงผลจำลอง (Simulation & Canvas) -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Canvas Simulation Box -->
+            <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+                <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-900/50">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                        <span class="text-sm font-semibold text-slate-300">หน้าจอแสดงการชนแบบเรียลไทม์</span>
+                    </div>
+                    <div class="text-xs text-slate-400 flex gap-4">
+                        <span>สเกล: 10 พิกเซล = 1 เมตร</span>
+                        <span id="collision-timer">เวลาชน: 0.00 วินาที</span>
+                    </div>
+                </div>
+
+                <!-- Simulation Viewport -->
+                <div class="canvas-container w-full aspect-[21/9] md:aspect-[24/9] min-h-[280px]">
+                    <canvas id="collisionCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- Interactive Buttons -->
+                <div class="p-4 bg-slate-900/90 border-t border-slate-800 flex flex-wrap justify-between items-center gap-4">
+                    <div class="flex gap-2">
+                        <button id="btn-play" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-medium rounded-lg shadow-lg shadow-rose-900/20 flex items-center gap-2 transition active:scale-95">
+                            <i data-lucide="play" class="w-4 h-4"></i> เริ่มการจำลอง
+                        </button>
+                        <button id="btn-pause" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg flex items-center gap-2 transition hidden">
+                            <i data-lucide="pause" class="w-4 h-4"></i> หยุดชั่วคราว
+                        </button>
+                        <button id="btn-reset" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg flex items-center gap-2 transition">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> ตั้งค่าใหม่
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-4">
+                        <label class="text-xs font-semibold text-slate-400 flex items-center gap-2">
+                            <input type="checkbox" id="chk-slowmo" class="rounded bg-slate-800 border-slate-700 text-rose-500 focus:ring-0">
+                            ภาพช้า (Slow Motion 0.25x)
+                        </label>
+                        <label class="text-xs font-semibold text-slate-400 flex items-center gap-2">
+                            <input type="checkbox" id="chk-sound" checked class="rounded bg-slate-800 border-slate-700 text-rose-500 focus:ring-0">
+                            เอฟเฟกต์เสียงชน
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard แสดงค่าพลังงานและโมเมนตัมแบบเรียลไทม์ -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                
+                <!-- พลังงานจลน์และการสูญเสียพลังงาน -->
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">พลังงานจลน์ (Kinetic Energy)</span>
+                            <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
+                        </div>
+                        <div class="space-y-1 text-sm text-slate-300">
+                            <div class="flex justify-between">
+                                <span>พลังงานก่อนชน:</span>
+                                <span id="val-ke-before" class="font-mono font-bold">0.00 J</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>พลังงานหลังชน:</span>
+                                <span id="val-ke-after" class="font-mono font-bold">0.00 J</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-3 mt-3 border-t border-slate-800/60">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400">พลังงานสูญเสีย (ความร้อน/เสียง/รูปทรง):</span>
+                            <span id="val-ke-loss" class="text-sm font-mono font-bold text-rose-400">0.00 J (0%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- โมเมนตัมรวมของระบบ -->
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">กฎการอนุรักษ์โมเมนตัม (Momentum)</span>
+                            <i data-lucide="scale" class="w-4 h-4 text-indigo-400"></i>
+                        </div>
+                        <div class="space-y-1 text-sm text-slate-300">
+                            <div class="flex justify-between">
+                                <span>โมเมนตัมรวมก่อนชน ($P_i$):</span>
+                                <span id="val-p-before" class="font-mono font-bold">0.00 kg·m/s</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>โมเมนตัมรวมหลังชน ($P_f$):</span>
+                                <span id="val-p-after" class="font-mono font-bold">0.00 kg·m/s</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-3 mt-3 border-t border-slate-800/60">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400">สถานะการอนุรักษ์:</span>
+                            <span id="val-p-status" class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">อนุรักษ์สมบูรณ์</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- แรงกระแทกและการเสียรูป -->
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">แรงกระแทกเฉลี่ย (Average Impact Force)</span>
+                            <i data-lucide="hammer" class="w-4 h-4 text-rose-400"></i>
+                        </div>
+                        <div class="space-y-1 text-sm text-slate-300">
+                            <div class="flex justify-between">
+                                <span>แรงกระแทกเฉลี่ย ($F_{avg}$):</span>
+                                <span id="val-impact-force" class="font-mono font-bold text-red-400">0.00 N</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>ระยะเวลาชนสัมผัส ($\Delta t$):</span>
+                                <span id="val-impact-time" class="font-mono text-slate-400">0.08 s</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-3 mt-3 border-t border-slate-800/60">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400">ความเสียหายภายนอก:</span>
+                            <span id="val-damage-rating" class="text-xs font-bold text-slate-400">ไม่มีความเสียหาย</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ขวา: แผงควบคุมพารามิเตอร์ (Control Panel) -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- ตั้งค่าทางกายภาพ -->
+            <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl flex flex-col gap-6">
+                
+                <div class="flex items-center gap-2 border-b border-slate-800 pb-3">
+                    <i data-lucide="sliders" class="w-5 h-5 text-rose-500"></i>
+                    <h2 class="text-base font-bold text-white">แผงควบคุมค่าตัวแปรฟิสิกส์</h2>
+                </div>
+
+                <!-- รถยนต์คันที่ 1 (สีแดง) -->
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm font-bold text-rose-400 flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded bg-rose-500 inline-block"></span>
+                            รถยนต์ A (คันซ้าย)
+                        </span>
+                        <span id="label-car-a-mass" class="text-xs font-mono bg-rose-950/50 text-rose-300 px-2 py-0.5 rounded">มวล: 1,500 kg</span>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span>ปรับมวล ($m_1$)</span>
+                            <span>500 kg - 5,000 kg</span>
+                        </div>
+                        <input type="range" id="input-mass-a" min="500" max="5000" step="100" value="1500" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-rose-500">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span>ปรับความเร็วต้น ($u_1$)</span>
+                            <span id="label-car-a-vel" class="text-rose-300 font-mono">15.0 m/s (54 km/h)</span>
+                        </div>
+                        <input type="range" id="input-vel-a" min="0" max="40" step="1" value="15" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-rose-500">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-800/60 my-1"></div>
+
+                <!-- รถยนต์คันที่ 2 (สีน้ำเงิน) -->
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm font-bold text-blue-400 flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded bg-blue-500 inline-block"></span>
+                            รถยนต์ B (คันขวา)
+                        </span>
+                        <span id="label-car-b-mass" class="text-xs font-mono bg-blue-950/50 text-blue-300 px-2 py-0.5 rounded">มวล: 1,500 kg</span>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span>ปรับมวล ($m_2$)</span>
+                            <span>500 kg - 5,000 kg</span>
+                        </div>
+                        <input type="range" id="input-mass-b" min="500" max="5000" step="100" value="1500" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span>ปรับความเร็วต้น ($u_2$)</span>
+                            <span id="label-car-b-vel" class="text-blue-300 font-mono">-10.0 m/s (-36 km/h)</span>
+                        </div>
+                        <input type="range" id="input-vel-b" min="-40" max="10" step="1" value="-10" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-800/60 my-1"></div>
+
+                <!-- คุณลักษณะของการชน (Collision Properties) -->
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm font-bold text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i>
+                            ลักษณะทางฟิสิกส์ของการชน
+                        </span>
+                        <span id="label-elasticity" class="text-xs font-mono bg-emerald-950/50 text-emerald-300 px-2 py-0.5 rounded">e = 0.50</span>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span>สัมประสิทธิ์การคืนตัว (e)</span>
+                            <span class="text-[10px] text-slate-400">(0: ไม่ยืดหยุ่นเลย, 1: ยืดหยุ่นสมบูรณ์)</span>
+                        </div>
+                        <input type="range" id="input-elasticity" min="0" max="1" step="0.05" value="0.5" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>ชนแล้วติดกันไปด้วย (Inelastic)</span>
+                            <span>อนุรักษ์พลังงานจลน์ (Elastic)</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span>ความแข็งแรงของตัวถังรถ (Car Stiffness)</span>
+                            <span id="label-stiffness" class="text-emerald-300 font-mono">ปานกลาง</span>
+                        </div>
+                        <input type="range" id="input-stiffness" min="1" max="5" step="1" value="3" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>บอบบาง (บุบง่ายมาก/ชนแรงต่ำ)</span>
+                            <span>แข็งแกร่ง (แข็งมาก/ชนแรงสูง)</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ความรู้ทางฟิสิกส์เสริมความเข้าใจ -->
+            <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 text-slate-300 text-xs leading-relaxed space-y-3">
+                <h3 class="font-bold text-sm text-white flex items-center gap-1.5">
+                    <i data-lucide="book-open" class="w-4 h-4 text-emerald-400"></i>
+                    เกร็ดความรู้ฟิสิกส์
+                </h3>
+                <p>
+                    <strong class="text-slate-100">กฎการอนุรักษ์โมเมนตัม:</strong> โมเมนตัมรวมของระบบก่อนการชนจะเท่ากับโมเมนตัมรวมหลังการชนเสมอ ($P_{ก่อน} = P_{หลัง}$) ไม่ว่าการชนนั้นจะเป็นแบบยืดหยุ่นหรือไม่ยืดหยุ่นก็ตาม
+                </p>
+                <p>
+                    <strong class="text-slate-100">พลังงานสูญหายไปไหน?</strong> ในการชนแบบไม่ยืดหยุ่น ($e < 1$) พลังงานจลน์ส่วนหนึ่งจะแปรสภาพไปเป็นพลังงานเสียง พลังงานความร้อน และงานที่ใช้ในการทำลายโครงสร้างและตัวถังรถยนต์ให้บุบบี้เสียหาย
+                </p>
+                <p>
+                    <strong class="text-slate-100">ทำไมรถยุบตัวได้ดีจึงปลอดภัยกว่า?</strong> ตัวถังส่วนที่ยุบตัวได้จะทำหน้าที่ยืดระยะเวลาสัมผัสขณะชน ($\Delta t$) ให้ยาวขึ้น ซึ่งทำให้แรงกระแทกเฉลี่ย ($F_{avg} = \frac{\Delta p}{\Delta t}$) ที่ส่งมายังห้องโดยสารลดน้อยลง ช่วยรักษาชีวิตผู้โดยสารได้ดีขึ้น
+                </p>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-900 bg-slate-950 px-6 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center text-xs text-slate-500 gap-2">
+            <p>© 2026 โปรแกรมจำลองฟิสิกส์สำหรับการศึกษา พัฒนาเพื่อการเรียนการสอนยุคใหม่</p>
+            <p>ออกแบบส่วนต่อประสานผู้ใช้ด้วยหัวใจและความรู้เชิงวิชาการ</p>
+        </div>
+    </footer>
+
+    <!-- Script สำหรับจำลองและการควบคุม -->
+    <script>
+        // เริ่มการเรียกใช้ลูไซด์ไอคอนเพื่อสร้างความสวยงาม
+        lucide.createIcons();
+
+        // ดึงอิลิเมนต์ทั้งหมดที่จำเป็นสำหรับการตั้งค่าและควบคุม
+        const canvas = document.getElementById('collisionCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // ตัวแปรการควบคุมแผงจำลอง
+        const btnPlay = document.getElementById('btn-play');
+        const btnPause = document.getElementById('btn-pause');
+        const btnReset = document.getElementById('btn-reset');
+        const chkSlowMo = document.getElementById('chk-slowmo');
+        const chkSound = document.getElementById('chk-sound');
+
+        // สไลเดอร์ปรับค่าต่างๆ
+        const sliderMassA = document.getElementById('input-mass-a');
+        const sliderVelA = document.getElementById('input-vel-a');
+        const sliderMassB = document.getElementById('input-mass-b');
+        const sliderVelB = document.getElementById('input-vel-b');
+        const sliderElasticity = document.getElementById('input-elasticity');
+        const sliderStiffness = document.getElementById('input-stiffness');
+
+        // ป้ายแสดงค่าที่สไลเดอร์ปรับ
+        const lblMassA = document.getElementById('label-car-a-mass');
+        const lblVelA = document.getElementById('label-car-a-vel');
+        const lblMassB = document.getElementById('label-car-b-mass');
+        const lblVelB = document.getElementById('label-car-b-vel');
+        const lblElasticity = document.getElementById('label-elasticity');
+        const lblStiffness = document.getElementById('label-stiffness');
+
+        // ปุ่มทางลัดเซ็ตสถานการณ์เด่นๆ
+        const btnQuickElastic = document.getElementById('btn-quick-elastic');
+        const btnQuickInelastic = document.getElementById('btn-quick-inelastic');
+
+        // การแสดงสถิติฟิสิกส์
+        const valKeBefore = document.getElementById('val-ke-before');
+        const valKeAfter = document.getElementById('val-ke-after');
+        const valKeLoss = document.getElementById('val-ke-loss');
+        const valPBefore = document.getElementById('val-p-before');
+        const valPAfter = document.getElementById('val-p-after');
+        const valPStatus = document.getElementById('val-p-status');
+        const valImpactForce = document.getElementById('val-impact-force');
+        const valImpactTime = document.getElementById('val-impact-time');
+        const valDamageRating = document.getElementById('val-damage-rating');
+        const timerText = document.getElementById('collision-timer');
+
+        // คลาสเอฟเฟกต์สะเก็ดไฟและควัน
+        class Particle {
+            constructor(x, y, vx, vy, color, size, maxLife) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.size = size;
+                this.life = maxLife;
+                this.maxLife = maxLife;
+            }
+
+            update(dt) {
+                this.x += this.vx * dt * 60;
+                this.y += this.vy * dt * 60;
+                this.vy += 0.1; // แรงโน้มถ่วงอ่อนๆ เพื่อความสมจริงของสะเก็ดไฟ
+                this.life--;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.life / this.maxLife;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // คลาสสร้างรถยนต์ที่แสดงผลและการจำลองฟิสิกส์
+        class Car {
+            constructor(side, mass, vel, color, yPosition) {
+                this.side = side; // 'A' (ซ้าย) หรือ 'B' (ขวา)
+                this.mass = mass;
+                this.vel = vel; // ความเร็วเรียลไทม์ (m/s)
+                this.initialVel = vel; // ความเร็วตั้งต้น
+                this.color = color;
+                
+                // กำหนดตำแหน่งและการเรนเดอร์ภาพ
+                this.width = 110 + (mass - 500) * 0.015; // รถคันใหญ่มวลมาก รถคันเล็กมวลน้อย
+                this.height = 42 + (mass - 500) * 0.005;
+                this.y = yPosition - this.height;
+                
+                // วางตำแหน่งตั้งต้น
+                this.resetPosition();
+
+                // ปรับแต่งโครงรถสำหรับระบบบี้/พัง (Crumple Mesh)
+                this.damage = 0; // อัตราความเสียหายจาก 0 ถึง 1
+                this.frontDeform = 0; // ระยะการยุบเข้าของหน้ารถ (พิกเซล)
+                this.active = true;
+            }
+
+            resetPosition() {
+                if (this.side === 'A') {
+                    this.x = 80;
+                } else {
+                    this.x = canvas.width - this.width - 80;
+                }
+                this.vel = this.initialVel;
+                this.damage = 0;
+                this.frontDeform = 0;
+            }
+
+            getCenter() {
+                return {
+                    x: this.x + this.width / 2,
+                    y: this.y + this.height / 2
+                };
+            }
+
+            update(dt) {
+                // ขยับพิกัดรถตามความเร็ว (ตัวคูณ 10 เพื่อแปลงความเร็ว m/s เป็นการขยับพิกเซลต่อวินาที)
+                this.x += this.vel * dt * 10;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                
+                const sign = this.side === 'A' ? 1 : -1;
+                const frontX = this.side === 'A' ? this.x + this.width : this.x;
+                const backX = this.side === 'A' ? this.x : this.x + this.width;
+                const topY = this.y;
+                const bottomY = this.y + this.height;
+                const midY = this.y + this.height / 2;
+
+                // วาดเงารถด้านล่างเพื่อความนุ่มนวลมีมิติ
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                ctx.shadowBlur = 12;
+                ctx.shadowOffsetY = 8;
+                
+                // บังคับจุดมุมหน้ารถตามระดับความเสียหายหน้ารถยุบ (Crumple deform)
+                const deformOffset = this.frontDeform * sign;
+                const actualFrontX = frontX - deformOffset;
+
+                // การวาดตัวถังหลัก (Chassis) และหลังคา
+                ctx.beginPath();
+                if (this.side === 'A') {
+                    // วาดรถหันไปทางขวา (คัน A)
+                    ctx.moveTo(backX, bottomY - 6); // ท้ายล่าง
+                    ctx.lineTo(backX, topY + 12); // ท้ายบน
+                    ctx.quadraticCurveTo(backX + 15, topY, backX + 35, topY); // ท้ายลาดไปหลังคา
+                    ctx.lineTo(backX + 70, topY); // หลังคา
+                    ctx.lineTo(actualFrontX - 25, midY - 6); // กระจกหน้าลาดลงหน้ารถ
+                    
+                    // ส่วนหน้ารถที่ย่นตามแรงกระแทก
+                    if (this.damage > 0.05) {
+                        ctx.lineTo(actualFrontX, midY + (Math.random() - 0.5) * 8); // รอยย่นกระโปรงหน้า
+                        ctx.lineTo(actualFrontX, bottomY - 6);
+                    } else {
+                        ctx.lineTo(actualFrontX, midY - 6); // หน้ารถปกติ
+                        ctx.lineTo(actualFrontX, bottomY - 6);
+                    }
+                } else {
+                    // วาดรถหันไปทางซ้าย (คัน B)
+                    ctx.moveTo(backX, bottomY - 6); // ท้ายล่าง
+                    ctx.lineTo(backX, topY + 12); // ท้ายบน
+                    ctx.quadraticCurveTo(backX - 15, topY, backX - 35, topY);
+                    ctx.lineTo(backX - 70, topY);
+                    ctx.lineTo(actualFrontX + 25, midY - 6);
+                    
+                    // ส่วนหน้ารถที่ย่นตามแรงกระแทก
+                    if (this.damage > 0.05) {
+                        ctx.lineTo(actualFrontX, midY + (Math.random() - 0.5) * 8);
+                        ctx.lineTo(actualFrontX, bottomY - 6);
+                    } else {
+                        ctx.lineTo(actualFrontX, midY - 6);
+                        ctx.lineTo(actualFrontX, bottomY - 6);
+                    }
+                }
+                ctx.closePath();
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#1e293b';
+                ctx.stroke();
+
+                // วาดหน้าต่างรถ (Windows)
+                ctx.shadowBlur = 0; // ปิดเงาเพื่อไม่ให้ฟุ้งในดีเทลเล็ก
+                ctx.fillStyle = '#38bdf8'; // สีฟ้าสว่างเสมือนเงาสะท้อนกระจก
+                ctx.globalAlpha = 0.75;
+                ctx.beginPath();
+                if (this.side === 'A') {
+                    ctx.moveTo(backX + 35, topY + 4);
+                    ctx.lineTo(backX + 65, topY + 4);
+                    ctx.lineTo(backX + 72, midY - 3);
+                    ctx.lineTo(backX + 35, midY - 3);
+                } else {
+                    ctx.moveTo(backX - 35, topY + 4);
+                    ctx.lineTo(backX - 65, topY + 4);
+                    ctx.lineTo(backX - 72, midY - 3);
+                    ctx.lineTo(backX - 35, midY - 3);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+
+                // ล้อหน้าและล้อหลัง (Wheels)
+                const wheelRadius = 11 + (this.mass - 500) * 0.001;
+                const rearWheelX = backX + 28 * sign;
+                const frontWheelX = actualFrontX - 28 * sign;
+                const wheelY = bottomY - 3;
+
+                // วาดซุ้มล้อและล้อสีดำ-เงิน
+                [rearWheelX, frontWheelX].forEach(wx => {
+                    ctx.beginPath();
+                    ctx.arc(wx, wheelY, wheelRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fill();
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                    
+                    // แม็กซ์ล้อ
+                    ctx.beginPath();
+                    ctx.arc(wx, wheelY, wheelRadius * 0.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.fill();
+                });
+
+                // วาดป้ายมวลแปะอยู่ข้างรถเพื่อประโยชน์การวิเคราะห์ทางฟิสิกส์
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px Sans-Serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const centerTextX = this.x + this.width / 2 - (deformOffset / 2);
+                ctx.fillText(`${this.mass} kg`, centerTextX, midY + 5);
+
+                // ลูกศรบอกทิศทางและความเร็วเวกเตอร์
+                if (Math.abs(this.vel) > 0.1) {
+                    ctx.beginPath();
+                    const arrowY = bottomY + 12;
+                    const arrowStart = centerTextX;
+                    const arrowLength = this.vel * 2.2; // ตัวคูณเพื่อวาดลูกศรให้เหมาะสม
+                    const arrowEnd = arrowStart + arrowLength;
+                    
+                    ctx.moveTo(arrowStart, arrowY);
+                    ctx.lineTo(arrowEnd, arrowY);
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = this.side === 'A' ? '#f43f5e' : '#3b82f6';
+                    ctx.stroke();
+                    
+                    // หัวลูกศร
+                    const headSize = 6;
+                    ctx.beginPath();
+                    ctx.moveTo(arrowEnd, arrowY);
+                    ctx.lineTo(arrowEnd - headSize * Math.sign(this.vel), arrowY - headSize / 1.5);
+                    ctx.lineTo(arrowEnd - headSize * Math.sign(this.vel), arrowY + headSize / 1.5);
+                    ctx.closePath();
+                    ctx.fillStyle = this.side === 'A' ? '#f43f5e' : '#3b82f6';
+                    ctx.fill();
+                    
+                    // ตัวอักษรแสดงความเร็วเหนือลูกศร
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '10px Monospace';
+                    ctx.fillText(`v = ${this.vel.toFixed(1)} m/s`, arrowStart + arrowLength/2, arrowY + 12);
+                }
+
+                // สภาพควันรถลอยขึ้นหากเกิดความเสียหายสูงกว่า 20%
+                if (this.damage > 0.2 && Math.random() < 0.1) {
+                    particles.push(new Particle(
+                        actualFrontX, 
+                        midY, 
+                        (Math.random() - 0.5) * 1.5, 
+                        -1.5 - Math.random() * 2, 
+                        'rgba(226, 232, 240, 0.4)', 
+                        6 + Math.random() * 8, 
+                        45 + Math.random() * 30
+                    ));
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // สถานะการจำลองของระบบ
+        let isRunning = false;
+        let scaleFactor = 1.0; // ใช้ปรับเวลา slow motion
+        let particles = [];
+        let simulationTime = 0; // ในหน่วยวินาที
+        let lastTime = 0;
+
+        // ข้อมูลบันทึกความปลอดภัยสำหรับการวิเคราะห์ฟิสิกส์หลังการชน
+        let physicsData = {
+            hasCollided: false,
+            keBefore: 0,
+            keAfter: 0,
+            pBefore: 0,
+            pAfter: 0,
+            impactForce: 0,
+            impactDuration: 0.08, // ความยาวนานของการชนที่เกิดแรงต้านทาน (วินาที)
+            damageA: 0,
+            damageB: 0
+        };
+
+        // ตั้งค่ารถยนต์เริ่มต้น
+        let carA = new Car('A', 1500, 15, '#f43f5e', 220);
+        let carB = new Car('B', 1500, -10, '#3b82f6', 220);
+
+        // Web Audio Synthesizer: สังเคราะห์เสียงโลหะบี้ชนกันโดยอ้างอิงคลื่นความถี่สูงต่ำและคลื่นเสียงรบกวน (Noise Filter)
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playCollisionSound(intensity) {
+            if (!chkSound.checked) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            // intensity ยิ่งสูงเสียงยิ่งดังและทุ้ม (ตามมวลและพลังงานจลน์ที่สูญเสีย)
+            const duration = 0.3 + intensity * 0.4;
+            const volume = Math.min(intensity * 0.8, 1.0);
+
+            // สร้างโครงข่ายวิเคราะห์เสียง
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            // คลื่นเสียงหลักแบบกระแทกเหล็กบิดเบี้ยว (Sawtooth/Triangle Mix)
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(120 - intensity * 40, audioCtx.currentTime); // หนักแน่น/ทุ้มลึกตามน้ำหนักชน
+            osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + duration);
+
+            // ตัวกรองความถี่ต่ำเพื่อเลียนแบบเสียงกระจกแตกและเหล็กบิดตัว
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(350, audioCtx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + duration);
+
+            // ปรับระดับความดังตกจากดังที่สุดลงไปจนเงียบสนิท (Exponential Decay)
+            gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+            // เชื่อมวงจรเสียง
+            osc.connect(filter);
+            filter.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+
+            // เสียงกระแทกกระจกแตก/ฉีกขาดแบบเสริม (High Pitch Shock)
+            if (intensity > 0.3) {
+                const highOsc = audioCtx.createOscillator();
+                const highGain = audioCtx.createGain();
+                
+                highOsc.type = 'triangle';
+                highOsc.frequency.setValueAtTime(800 + Math.random() * 400, audioCtx.currentTime);
+                highOsc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + duration * 0.5);
+
+                highGain.gain.setValueAtTime(volume * 0.3, audioCtx.currentTime);
+                highGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration * 0.5);
+
+                highOsc.connect(highGain);
+                highGain.connect(audioCtx.destination);
+
+                highOsc.start();
+                highOsc.stop(audioCtx.currentTime + duration * 0.5);
+            }
+        }
+
+        // ปรับขนาดหน้าจอ Canvas ให้ตอบสนองความกว้างของหน้าจอเบราว์เซอร์
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            // ปรับจุดอิงแกน Y รถตามระดับพื้นดินของ Canvas ใหม่
+            const roadY = canvas.height * 0.72;
+            carA.y = roadY - carA.height;
+            carB.y = roadY - carB.height;
+            
+            // วาดใหม่ทันที
+            drawScene();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        // ดีเลย์เรียกครั้งแรกเพื่อให้ขนาดตู้ Container ค่อนข้างแน่นอน
+        setTimeout(resizeCanvas, 50);
+
+        // อัปเดตข้อมูลบนแผงสถิติอย่างแม่นยำตามหลักการทางวิทยาศาสตร์
+        function updateStats() {
+            // คำนวณค่าก่อนชนแบบไดนามิกขณะเลื่อนสไลเดอร์ หากยังไม่เคยเกิดการชน
+            if (!physicsData.hasCollided) {
+                const m1 = parseFloat(sliderMassA.value);
+                const u1 = parseFloat(sliderVelA.value);
+                const m2 = parseFloat(sliderMassB.value);
+                const u2 = parseFloat(sliderVelB.value);
+
+                // พลังงานจลน์รวมก่อนชน (J)
+                physicsData.keBefore = 0.5 * m1 * u1 * u1 + 0.5 * m2 * u2 * u2;
+                // โมเมนตัมรวมก่อนชน (kg m/s)
+                physicsData.pBefore = m1 * u1 + m2 * u2;
+
+                valKeBefore.textContent = `${physicsData.keBefore.toLocaleString(undefined, {maximumFractionDigits: 1})} J`;
+                valKeAfter.textContent = '---';
+                valKeLoss.textContent = '---';
+                valPBefore.textContent = `${physicsData.pBefore.toLocaleString(undefined, {maximumFractionDigits: 1})} kg·m/s`;
+                valPAfter.textContent = '---';
+                valPStatus.textContent = 'รอการทดสอบ';
+                valPStatus.className = 'text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700';
+                valImpactForce.textContent = '0.00 N';
+                valDamageRating.textContent = 'ยังไม่ทดสอบชน';
+                valDamageRating.className = 'text-sm font-bold text-slate-400';
+            } else {
+                // อัปเดตผลลัพธ์หลังการชนจริง
+                valKeBefore.textContent = `${physicsData.keBefore.toLocaleString(undefined, {maximumFractionDigits: 1})} J`;
+                valKeAfter.textContent = `${physicsData.keAfter.toLocaleString(undefined, {maximumFractionDigits: 1})} J`;
+                
+                const lossValue = physicsData.keBefore - physicsData.keAfter;
+                const lossPct = physicsData.keBefore > 0 ? (lossValue / physicsData.keBefore) * 100 : 0;
+                
+                valKeLoss.textContent = `${lossValue.toLocaleString(undefined, {maximumFractionDigits: 1})} J (${lossPct.toFixed(1)}%)`;
+                if (lossPct > 1) {
+                    valKeLoss.className = 'text-sm font-mono font-bold text-rose-400';
+                } else {
+                    valKeLoss.className = 'text-sm font-mono font-bold text-emerald-400';
+                }
+
+                valPBefore.textContent = `${physicsData.pBefore.toLocaleString(undefined, {maximumFractionDigits: 1})} kg·m/s`;
+                valPAfter.textContent = `${physicsData.pAfter.toLocaleString(undefined, {maximumFractionDigits: 1})} kg·m/s`;
+
+                // ตรวจสอบความแตกต่างตามหลักความคลาดเคลื่อนทางคณิตศาสตร์แบบลอยตัว (Floating-point precision)
+                const pDiff = Math.abs(physicsData.pBefore - physicsData.pAfter);
+                if (pDiff < 0.1) {
+                    valPStatus.textContent = 'อนุรักษ์สมบูรณ์';
+                    valPStatus.className = 'text-xs font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800';
+                } else {
+                    valPStatus.textContent = 'อนุรักษ์ (คลาดเคลื่อนเล็กน้อย)';
+                    valPStatus.className = 'text-xs font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800';
+                }
+
+                // แสดงผลลัพธ์ของแรงและการเสียรูป
+                valImpactForce.textContent = `${physicsData.impactForce.toLocaleString(undefined, {maximumFractionDigits: 0})} N`;
+                valImpactTime.textContent = `${physicsData.impactDuration.toFixed(2)} s`;
+
+                // การประเมินสภาพความพังยับเยินตามค่าร้อยละของพลังงานจลน์ที่หายไปบวกน้ำหนักแรงชน
+                const maxDamage = Math.max(physicsData.damageA, physicsData.damageB);
+                if (maxDamage < 0.05) {
+                    valDamageRating.textContent = 'ปลอดภัยดี ไม่มีริ้วรอย';
+                    valDamageRating.className = 'text-sm font-bold text-emerald-400';
+                } else if (maxDamage < 0.25) {
+                    valDamageRating.textContent = 'ตัวถังหน้ารอยขีดข่วนบางส่วน';
+                    valDamageRating.className = 'text-sm font-bold text-yellow-400';
+                } else if (maxDamage < 0.55) {
+                    valDamageRating.textContent = 'ฝากระโปรงหน้ารถบุบพังปานกลาง';
+                    valDamageRating.className = 'text-sm font-bold text-orange-400';
+                } else {
+                    valDamageRating.textContent = 'หน้ารถบี้ยับเยิน เสียหายหนักระดับพังยับ!';
+                    valDamageRating.className = 'text-sm font-bold text-rose-500 animate-pulse';
+                }
+            }
+
+            timerText.textContent = `เวลาจำลอง: ${simulationTime.toFixed(2)} วินาที`;
+        }
+
+        // คํานวณฟิสิกส์ของการชนโดยละเอียด
+        function calculateCollision() {
+            const m1 = carA.mass;
+            const u1 = carA.vel;
+            const m2 = carB.mass;
+            const u2 = carB.vel;
+            const e = parseFloat(sliderElasticity.value);
+            const stiffnessLevel = parseInt(sliderStiffness.value);
+
+            // คำนวณความเร็วปลายหลังชนตามทฤษฎีโมเมนตัมและแรงดีดคืน (e)
+            // v1 = (m1 - e*m2)*u1 + m2*(1+e)*u2 / (m1 + m2)
+            // v2 = (m2 - e*m1)*u2 + m1*(1+e)*u1 / (m1 + m2)
+            const totalMass = m1 + m2;
+            const v1 = ((m1 - e * m2) * u1 + m2 * (1 + e) * u2) / totalMass;
+            const v2 = ((m2 - e * m1) * u2 + m1 * (1 + e) * u1) / totalMass;
+
+            // บันทึกโมเมนตัมและพลังงานจลน์ก่อนชนเพื่อใช้อ้างอิง
+            physicsData.keBefore = 0.5 * m1 * u1 * u1 + 0.5 * m2 * u2 * u2;
+            physicsData.pBefore = m1 * u1 + m2 * u2;
+
+            // คำนวณหาพลังงานจลน์หลังชน
+            physicsData.keAfter = 0.5 * m1 * v1 * v1 + 0.5 * m2 * v2 * v2;
+            physicsData.pAfter = m1 * v1 + m2 * v2;
+
+            // คำนวณโมเมนตัมที่เปลี่ยนไป (Impulse: ดล)
+            // J = m * delta v
+            const deltaV_A = v1 - u1;
+            const impulse_A = m1 * deltaV_A; 
+
+            // คำนวณความแข็งแรง (Stiffness) เพื่อเปลี่ยนช่วงระยะเวลาบีบตัวสัมผัสชน 
+            // รถนิ่ม (บอบบาง) จะมีเวลาชนที่ยานกว่ารถแข็งแกร่ง (stiffness สูง)
+            // stiffness 1 -> dt = 0.15s, stiffness 5 -> dt = 0.03s
+            const dt = 0.15 - (stiffnessLevel - 1) * 0.03;
+            physicsData.impactDuration = dt;
+
+            // แรงเฉลี่ยในหน่วยนิวตัน (F = J / dt)
+            const force = Math.abs(impulse_A) / dt;
+            physicsData.impactForce = force;
+
+            // คำนวณพลังงานที่หายไปนำไปแปลงเป็นงานที่พังบดรถ (Deformation)
+            const energyLost = Math.max(0, physicsData.keBefore - physicsData.keAfter);
+            
+            // อัตราการยุบและเสียหายภายนอก
+            // ยิ่งพลังงานหายมาก ความเสียหายยิ่งทวีคูณ และผันแปรย้อนกลับตามระดับความแข็งของตัวถังรถ
+            const baseDamageFactor = 0.00002; // ค่าสัมประสิทธิ์เชิงลดความเสียหายให้พอดีกับหน้าจอ
+            const stiffnessDeformFactor = (6 - stiffnessLevel) * 0.4; // แข็งน้อย ยิ่งบุบง่าย
+            
+            // สเปคพละกำลังการพังหน้ารถจะเพิ่มขึ้นตามสัดส่วนพลังงานสูญเสียต่อคัน
+            const shareA = m2 / totalMass; // มวล B หนักยิ่งดันรถ A พัง
+            const shareB = m1 / totalMass;
+
+            physicsData.damageA = Math.min(1.0, (energyLost * shareA * baseDamageFactor * stiffnessDeformFactor));
+            physicsData.damageB = Math.min(1.0, (energyLost * shareB * baseDamageFactor * stiffnessDeformFactor));
+
+            // กำหนดค่าความเร็วและโมเดลบีบอัดลงบนรถทั้งคู่หลังชนทันที
+            carA.vel = v1;
+            carB.vel = v2;
+            carA.damage = physicsData.damageA;
+            carB.damage = physicsData.damageB;
+
+            // กำหนดความยาวของตัวยุบบี้เป็นสัดส่วนของขนาดความกว้างรถ
+            carA.frontDeform = physicsData.damageA * (carA.width * 0.35);
+            carB.frontDeform = physicsData.damageB * (carB.width * 0.35);
+
+            physicsData.hasCollided = true;
+
+            // เสียงกระแทกชนตามสัดส่วนของพลังงานที่หายไปและโมเมนตัมรวม
+            const collisionIntensity = Math.min(1.0, (force / 150000));
+            playCollisionSound(collisionIntensity);
+
+            // ปล่อยสะเก็ดไฟและควันอย่างสวยงามตรงจุดชนประสานกัน
+            const contactPoint = (carA.x + carA.width - carA.frontDeform + carB.x + carB.frontDeform) / 2;
+            const roadY = canvas.height * 0.72;
+            const contactY = roadY - carA.height / 2;
+
+            // สร้างสะเก็ดไฟลุกโชนออก
+            const particleCount = Math.floor(20 + collisionIntensity * 60);
+            for (let i = 0; i < particleCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1 + Math.random() * 8 * (1 + collisionIntensity * 2);
+                particles.push(new Particle(
+                    contactPoint + (Math.random() - 0.5) * 10,
+                    contactY + (Math.random() - 0.5) * 20,
+                    Math.cos(angle) * speed,
+                    Math.sin(angle) * speed - 2, // สาดแรงขึ้นด้านบน
+                    Math.random() > 0.3 ? '#f97316' : '#ef4444', // สีส้มแดง
+                    2 + Math.random() * 3,
+                    30 + Math.random() * 50
+                ));
+            }
+        }
+
+        // วาดพื้นถนน ขีดเลน และสัญลักษณ์ระบายสีฉากหลัง
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // ท้องฟ้า/ผนังในแล็บ (Gradient)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGrad.addColorStop(0, '#020617');
+            skyGrad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const roadY = canvas.height * 0.72;
+
+            // วาดพื้นหลังลายตาราง (Grid) ให้ความรู้สึกวิทยาศาสตร์
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.15)';
+            ctx.lineWidth = 1;
+            const gridSize = 40;
+            for (let x = 0; x < canvas.width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, roadY);
+                ctx.stroke();
+            }
+            for (let y = 0; y < roadY; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+
+            // ทางฟุตบาทขอบทางแยก
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, roadY, canvas.width, 6);
+
+            // พื้นดิน/ถนนสีเทาขรึม
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, roadY + 6, canvas.width, canvas.height - roadY - 6);
+
+            // ขีดกึ่งกลางสัญลักษณ์ถนน
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([15, 15]);
+            ctx.beginPath();
+            ctx.moveTo(0, roadY + (canvas.height - roadY) / 2);
+            ctx.lineTo(canvas.width, roadY + (canvas.height - roadY) / 2);
+            ctx.stroke();
+            ctx.setLineDash([]); // รีเซ็ตกลับเป็นเส้นทึบปกติ
+
+            // ขอบฟุตบาทล่าง
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, canvas.height - 12, canvas.width, 12);
+
+            // วาดสะเก็ดไฟและกลุ่มฝุ่นควันพวยพุ่ง
+            particles.forEach((p, idx) => {
+                p.draw(ctx);
+            });
+
+            // วาดตัวรถ A และ B
+            carA.draw(ctx);
+            carB.draw(ctx);
+        }
+
+        // ตัวคุมกระแสประมวลผลลูปจำลองฟิสิกส์ (Loop Animation)
+        function updateSimulation(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            let dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            // หากหน้าจอค้างหรือสลับแท็บเพื่อความแม่นยำทางเวลากายภาพ
+            if (dt > 0.1) dt = 0.1;
+
+            if (isRunning) {
+                // ตัวปรับความหน่วงสโลโมชั่นเพื่อการสังเกตเชิงเรียนรู้
+                scaleFactor = chkSlowMo.checked ? 0.25 : 1.0;
+                const actualDt = dt * scaleFactor;
+
+                simulationTime += actualDt;
+
+                // ขยับค่าตัวรถตามระบบเวลาจริง
+                carA.update(actualDt);
+                carB.update(actualDt);
+
+                // คอยหมุนสะเก็ดไฟควันที่ตกค้างอยู่
+                particles.forEach((p, idx) => {
+                    p.update(actualDt);
+                    if (p.life <= 0) {
+                        particles.splice(idx, 1);
+                    }
+                });
+
+                // ตรวจหาจุดระเบิดการทับชนระหว่าง รถ A และ รถ B 
+                // ค้นหาขอบประสานของรถ: หน้ารถ A พุ่งถึงหน้ารถ B
+                const frontA = carA.x + carA.width - carA.frontDeform;
+                const frontB = carB.x + carB.frontDeform;
+
+                if (!physicsData.hasCollided && frontA >= frontB) {
+                    // เกิดการระเบิดชน!
+                    calculateCollision();
+                }
+
+                // เผื่อขอบเขตจำกัดไม่ให้รถลอยตกหน้าต่างจำลองออกนอก Canvas ซ้าย-ขวา
+                if (carA.x < 0) {
+                    carA.x = 0;
+                    carA.vel = 0;
+                }
+                if (carB.x + carB.width > canvas.width) {
+                    carB.x = canvas.width - carB.width;
+                    carB.vel = 0;
+                }
+
+                // สั่งประเมินและอัปเดตแผงหน้าปัดแดชบอร์ด
+                updateStats();
+            }
+
+            drawScene();
+            requestAnimationFrame(updateSimulation);
+        }
+
+        // นำเข้าฟังค์ชันตั้งค่ารถยนต์แบบผูกขาดสไลเดอร์คอนโทรล
+        function syncInputsToPhysics() {
+            if (isRunning) return; // หากกำลังจำลองอยู่จะไม่ให้รีเซ็ตตัดกลางคันเพื่อความแม่นยำ
+
+            const massA = parseFloat(sliderMassA.value);
+            const velA = parseFloat(sliderVelA.value);
+            const massB = parseFloat(sliderMassB.value);
+            const velB = parseFloat(sliderVelB.value);
+            const elasticity = parseFloat(sliderElasticity.value);
+            const stiffnessLevel = parseInt(sliderStiffness.value);
+
+            // อัปเดตข้อความตัวเลขกำกับสไลเดอร์ตัวคุม
+            lblMassA.textContent = `มวล: ${massA.toLocaleString()} kg`;
+            lblVelA.textContent = `${velA.toFixed(1)} m/s (${(velA * 3.6).toFixed(0)} km/h)`;
+            lblMassB.textContent = `มวล: ${massB.toLocaleString()} kg`;
+            lblVelB.textContent = `${velB.toFixed(1)} m/s (${(velB * 3.6).toFixed(0)} km/h)`;
+            
+            lblElasticity.textContent = `e = ${elasticity.toFixed(2)}`;
+            
+            const stiffnessTexts = ['บอบบางมาก', 'ค่อนข้างอ่อน', 'ปานกลาง', 'แข็งแรงดี', 'โครงเสริมแข็งแกร่ง'];
+            lblStiffness.textContent = stiffnessTexts[stiffnessLevel - 1];
+
+            // ปรับตัวรถให้สะท้อนน้ำหนักและสปีดตามสไลเดอร์ทันที
+            carA.mass = massA;
+            carA.width = 110 + (massA - 500) * 0.015;
+            carA.height = 42 + (massA - 500) * 0.005;
+            carA.initialVel = velA;
+            carA.vel = velA;
+
+            carB.mass = massB;
+            carB.width = 110 + (massB - 500) * 0.015;
+            carB.height = 42 + (massB - 500) * 0.005;
+            carB.initialVel = velB;
+            carB.vel = velB;
+
+            // บังคับสลับสเกลตำแหน่งตามขนาดมวลรถที่ใหญ่ขยายขึ้นลงเพื่อรักษาระดับสมมาตรพื้น
+            const roadY = canvas.height * 0.72;
+            carA.y = roadY - carA.height;
+            carB.y = roadY - carB.height;
+
+            // ล้างข้อมูลทางประวัติศาสตร์การชนย้อนหลัง
+            physicsData.hasCollided = false;
+            carA.damage = 0;
+            carB.damage = 0;
+            carA.frontDeform = 0;
+            carB.frontDeform = 0;
+            particles = [];
+            simulationTime = 0;
+
+            updateStats();
+            drawScene();
+        }
+
+        // ผูกสไลเดอร์รับสัญญาณเข้าทำงาน
+        const sliders = [sliderMassA, sliderVelA, sliderMassB, sliderVelB, sliderElasticity, sliderStiffness];
+        sliders.forEach(slider => {
+            slider.addEventListener('input', () => {
+                if (isRunning) {
+                    resetSimulation();
+                }
+                syncInputsToPhysics();
+            });
+        });
+
+        // สั่งกระตุ้นเหตุการณ์กระทำการ (Play / Pause / Reset)
+        function playSimulation() {
+            isRunning = true;
+            btnPlay.classList.add('hidden');
+            btnPause.classList.remove('hidden');
+            initAudio(); // เพื่อปลดล็อกเบราว์เซอร์ให้ยินยอมสร้างเอฟเฟกต์เสียง
+        }
+
+        function pauseSimulation() {
+            isRunning = false;
+            btnPlay.classList.remove('hidden');
+            btnPause.classList.add('hidden');
+        }
+
+        function resetSimulation() {
+            isRunning = false;
+            btnPlay.classList.remove('hidden');
+            btnPause.classList.add('hidden');
+            
+            simulationTime = 0;
+            physicsData.hasCollided = false;
+            particles = [];
+
+            // สั่งรถทั้งคู่ถอยกรงกลับมาเริ่มต้น
+            carA.resetPosition();
+            carB.resetPosition();
+
+            // รีซิงค์ฟิสิกส์ให้สะอาด
+            syncInputsToPhysics();
+        }
+
+        btnPlay.addEventListener('click', playSimulation);
+        btnPause.addEventListener('click', pauseSimulation);
+        btnReset.addEventListener('click', resetSimulation);
+
+        // ทางลัด: จัดชุดข้อมูลจำลองอย่างรวดเร็ว (Preset)
+        btnQuickElastic.addEventListener('click', () => {
+            resetSimulation();
+            sliderMassA.value = 1200;
+            sliderVelA.value = 20;
+            sliderMassB.value = 1200;
+            sliderVelB.value = -20;
+            sliderElasticity.value = 1.0; // ชนแบบยืดหยุ่นสมบูรณ์
+            sliderStiffness.value = 5;    // รถแข็งมาก ไม่พัง
+            syncInputsToPhysics();
+        });
+
+        btnQuickInelastic.addEventListener('click', () => {
+            resetSimulation();
+            sliderMassA.value = 2500; // รถคันใหญ่
+            sliderVelA.value = 25;
+            sliderMassB.value = 1000; // รถคันเล็ก
+            sliderVelB.value = 0;     // จอดนิ่งๆ อยู่เฉยๆ
+            sliderElasticity.value = 0.0; // ชนแล้วยึดแน่นติดหนึบไปด้วยกัน
+            sliderStiffness.value = 2;    // พังยุบตัวเพื่อซับความช้ำแรงดล
+            syncInputsToPhysics();
+        });
+
+        // เปิดการทำงานลูปของโปรแกรมประมวลผลทันทีเมื่อระบบพร้อม
+        window.onload = function() {
+            syncInputsToPhysics();
+            requestAnimationFrame(updateSimulation);
+        }
+    </script>
+</body>
+</html>
